@@ -1,0 +1,206 @@
+import { ArrowRight, Headphones, Pause, Play, Search } from 'lucide-react';
+import { useState } from 'react';
+import { PODCAST_EPISODES, PodcastEpisode } from '../data/radioData';
+
+interface PodcastsSectionProps {
+  activePodcastId: string | null;
+  isPlayingAudio: boolean;
+  onTogglePodcast: (episode: PodcastEpisode) => void;
+}
+
+const PODCAST_CATEGORIES: Array<'Todos' | PodcastEpisode['category']> = [
+  'Todos',
+  'Crónicas',
+  'Cultura',
+  'Campo'
+];
+
+export function PodcastsSection({
+  activePodcastId,
+  isPlayingAudio,
+  onTogglePodcast
+}: PodcastsSectionProps) {
+  const [selectedCategory, setSelectedCategory] =
+    useState<'Todos' | PodcastEpisode['category']>('Todos');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const filteredEpisodes = PODCAST_EPISODES.filter((ep) => {
+    const matchesCat =
+      selectedCategory === 'Todos' || ep.category === selectedCategory;
+    const q = searchQuery.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      ep.title.toLowerCase().includes(q) ||
+      ep.description.toLowerCase().includes(q) ||
+      ep.host.toLowerCase().includes(q);
+    return matchesCat && matchesSearch;
+  });
+
+  return (
+    <section
+      id="podcasts"
+      className="py-16 lg:py-24 bg-[#E6F3EE] border-t border-[#D3E6DF]"
+    >
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Header row */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#16654E] mb-2">
+              Historias que puedes volver a escuchar
+            </p>
+            <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#111D18] [text-wrap:balance]">
+              Voces de nuestra tierra
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative">
+              <Search
+                className="w-4 h-4 text-[#576760] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Buscar crónica o tema..."
+                aria-label="Buscar episodios de podcast"
+                className="pl-9 pr-3 py-2 text-sm bg-white border border-[#CFE0D9] rounded-lg text-[#111D18] placeholder:text-[#6B7C74] focus:outline-none focus:border-[#16654E] w-56"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedCategory('Todos');
+                setSearchQuery('');
+              }}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#16654E] hover:text-[#0B3D2E] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <span>Todos los podcasts</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {/* Category Filter Bar */}
+        <div className="mb-8">
+          <div
+            role="tablist"
+            aria-label="Filtrar podcasts por temática"
+            className="inline-flex items-center gap-1 p-1 bg-white/75 border border-[#CFE0D9] rounded-lg"
+          >
+            {PODCAST_CATEGORIES.map((category) => {
+              const active = selectedCategory === category;
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setSelectedCategory(category)}
+                  className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'bg-[#16654E] text-white'
+                      : 'text-[#3A4A43] hover:text-[#111D18]'
+                  }`}
+                >
+                  {category}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Episodes Grid or Clean Empty State */}
+        {filteredEpisodes.length === 0 ? (
+          <div className="border-t border-b border-[#C5DDD3] py-14 text-center">
+            <Headphones
+              className="w-8 h-8 text-[#16654E] mx-auto mb-3"
+              aria-hidden="true"
+            />
+            <h3 className="font-display text-lg font-bold text-[#111D18]">
+              No encontramos episodios con ese criterio
+            </h3>
+            <p className="mt-1 text-sm text-[#4D5E56]">
+              Aquí encontrarás las entrevistas y programas grabados de nuestra emisora.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedCategory('Todos');
+                setSearchQuery('');
+              }}
+              className="mt-4 px-4 py-2 rounded-lg text-sm font-semibold bg-[#16654E] text-white hover:bg-[#114E3C] transition-colors cursor-pointer"
+            >
+              Mostrar todos los episodios
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {filteredEpisodes.map((episode) => {
+              const isCurrent = activePodcastId === episode.id;
+              const isEpPlaying = isCurrent && isPlayingAudio;
+
+              return (
+                <article
+                  key={episode.id}
+                  className={`bg-white rounded-2xl p-6 border transition-colors flex items-start justify-between gap-5 ${
+                    isCurrent
+                      ? 'border-[#16654E] shadow-xs'
+                      : 'border-[#D5E6DF] hover:border-[#9EC4B5]'
+                  }`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#576760]">
+                      <span className="font-semibold uppercase tracking-[0.1em] text-[#16654E]">
+                        {episode.category}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums">{episode.duration}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{episode.date}</span>
+                    </div>
+
+                    <h3 className="mt-2 font-display text-lg sm:text-xl font-bold text-[#111D18] leading-snug">
+                      {episode.title}
+                    </h3>
+
+                    <p className="mt-2 text-sm text-[#4D5E56] leading-relaxed">
+                      {episode.description}
+                    </p>
+
+                    <p className="mt-3 text-xs text-[#64756D]">
+                      Conduce: {episode.host}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onTogglePodcast(episode)}
+                    aria-label={
+                      isEpPlaying
+                        ? `Pausar ${episode.title}`
+                        : `Reproducir ${episode.title}`
+                    }
+                    className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16654E] ${
+                      isEpPlaying
+                        ? 'bg-[#16654E] text-white'
+                        : 'bg-[#F59E0B] text-[#0B1F17] hover:bg-[#FBBF24]'
+                    }`}
+                  >
+                    {isEpPlaying ? (
+                      <Pause className="w-5 h-5 fill-current" aria-hidden="true" />
+                    ) : (
+                      <Play className="w-5 h-5 fill-current ml-0.5" aria-hidden="true" />
+                    )}
+                  </button>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

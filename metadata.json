@@ -1,0 +1,6 @@
+{
+  "name": "Samaná Online Estéreo",
+  "description": "La voz que nos une, la música que nos identifica. Emisora regional desde Samaná, Caldas para el Oriente de Caldas y el mundo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
