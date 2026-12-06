@@ -47,6 +47,17 @@ export interface CommunityMessage {
   timestamp: string;
 }
 
+export interface RecentSong {
+  id: string;
+  title: string;
+  artist: string;
+  genre: 'Andina' | 'Tropical' | 'Popular';
+  playedAt: string;
+  duration: string;
+  program: string;
+  toneBaseHz: number;
+}
+
 export const IMAGES = {
   heroMountains: '/src/assets/images/hero_samana_mountains_1796580637050.jpg',
   culturaPueblo: '/src/assets/images/cultura_pueblo_caldas_1796580636806.jpg',
@@ -313,6 +324,59 @@ export const INITIAL_COMMUNITY_MESSAGES: CommunityMessage[] = [
     location: 'Medellín (paisano de Samaná)',
     content: 'Siempre sintonizado desde la distancia recordando las montañas y la neblina de mi pueblo querido.',
     timestamp: 'Hace 1 hora'
+  }
+];
+
+export const RECENT_SONGS: RecentSong[] = [
+  {
+    id: 'song-1',
+    title: 'El Camino de la Vida',
+    artist: 'Trío América',
+    genre: 'Andina',
+    playedAt: 'Hace 4 min',
+    duration: '03:48',
+    program: 'Mañanas de Samaná',
+    toneBaseHz: 220
+  },
+  {
+    id: 'song-2',
+    title: 'Pueblito Viejo',
+    artist: 'Garzón y Collazos',
+    genre: 'Andina',
+    playedAt: 'Hace 9 min',
+    duration: '03:22',
+    program: 'Mañanas de Samaná',
+    toneBaseHz: 246.94
+  },
+  {
+    id: 'song-3',
+    title: 'La Piragua',
+    artist: 'Guillermo Cubillos · Los Corraleros',
+    genre: 'Tropical',
+    playedAt: 'Hace 15 min',
+    duration: '04:05',
+    program: 'Tardes del Oriente',
+    toneBaseHz: 261.63
+  },
+  {
+    id: 'song-4',
+    title: 'Soy Campesino',
+    artist: 'Los Relicarios',
+    genre: 'Popular',
+    playedAt: 'Hace 21 min',
+    duration: '03:36',
+    program: 'Despertar Campesino',
+    toneBaseHz: 196
+  },
+  {
+    id: 'song-5',
+    title: 'Los Guaduales',
+    artist: 'Silva y Villalba',
+    genre: 'Andina',
+    playedAt: 'Hace 28 min',
+    duration: '03:14',
+    program: 'Domingo de Raíces',
+    toneBaseHz: 233.08
   }
 ];
 

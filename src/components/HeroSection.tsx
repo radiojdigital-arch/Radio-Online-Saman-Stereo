@@ -1,4 +1,4 @@
-import { ArrowRight, Calendar, MapPin, Mic, Pause, Play } from 'lucide-react';
+import { ArrowRight, Calendar, MapPin, Mic, Moon, Pause, Play, Sun } from 'lucide-react';
 import { IMAGES, RadioProgram } from '../data/radioData';
 
 interface HeroSectionProps {
@@ -6,13 +6,17 @@ interface HeroSectionProps {
   onToggleLive: () => void;
   currentProgram: RadioProgram;
   customShowTitle?: string;
+  isDark: boolean;
+  onToggleTheme: () => void;
 }
 
 export function HeroSection({
   isPlayingLive,
   onToggleLive,
   currentProgram,
-  customShowTitle
+  customShowTitle,
+  isDark,
+  onToggleTheme
 }: HeroSectionProps) {
   const activeShowName = customShowTitle?.trim() || currentProgram.title;
 
@@ -94,37 +98,58 @@ export function HeroSection({
       </div>
 
       {/* Live Now Strip anchored directly below Hero */}
-      <div className="bg-white border-b border-[#E5E7E3]">
+      <div className="bg-white dark:bg-[#0B221A] border-b border-[#E5E7E3] dark:border-[#18352A] transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4 min-w-0">
-            <div className="w-11 h-11 rounded-full bg-[#E9F4EF] text-[#16654E] flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-full bg-[#E9F4EF] dark:bg-[#13382B] text-[#16654E] dark:text-[#4CD4A8] flex items-center justify-center shrink-0">
               <Mic className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#16654E]">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#16654E] dark:text-[#4CD4A8]">
                 En este momento en la radio
               </p>
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                <h2 className="font-display text-base sm:text-lg font-bold text-[#111D18] truncate">
+                <h2 className="font-display text-base sm:text-lg font-bold text-[#111D18] dark:text-[#F3F8F5] truncate">
                   {activeShowName}
                 </h2>
-                <span className="text-xs sm:text-sm text-[#4D5E56] font-mono tabular-nums">
+                <span className="text-xs sm:text-sm text-[#4D5E56] dark:text-[#A5BBB1] font-mono tabular-nums">
                   {currentProgram.startTime} – {currentProgram.endTime} · Con {currentProgram.host}
                 </span>
               </div>
-              <p className="text-sm text-[#576760] truncate">
+              <p className="text-sm text-[#576760] dark:text-[#96AEA3] truncate">
                 {currentProgram.description}
               </p>
             </div>
           </div>
 
-          <a
-            href="#programacion"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#16654E] hover:text-[#0B3D2E] transition-colors whitespace-nowrap shrink-0 self-start sm:self-center"
-          >
-            <span>Ver programación</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </a>
+          <div className="flex items-center gap-4 shrink-0 self-start sm:self-center">
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#FAFAF8] dark:bg-[#112F24] text-[#111D18] dark:text-[#EDF4F0] border border-[#DCE5E0] dark:border-[#244A3B] hover:border-[#9EB9AE] dark:hover:border-[#39705A] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              {isDark ? (
+                <>
+                  <Sun className="w-3.5 h-3.5 text-[#FBBF24]" aria-hidden="true" />
+                  <span>Modo claro</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="w-3.5 h-3.5 text-[#16654E]" aria-hidden="true" />
+                  <span>Modo oscuro</span>
+                </>
+              )}
+            </button>
+
+            <a
+              href="#programacion"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#16654E] dark:text-[#4CD4A8] hover:text-[#0B3D2E] dark:hover:text-[#7CE4C1] transition-colors whitespace-nowrap shrink-0"
+            >
+              <span>Ver programación</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </a>
+          </div>
         </div>
       </div>
     </section>

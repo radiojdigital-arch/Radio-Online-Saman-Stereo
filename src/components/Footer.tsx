@@ -1,4 +1,5 @@
 import { ArrowUpRight } from 'lucide-react';
+import { SocialFollow } from './SocialFollow';
 import { StationLogo } from './StationLogo';
 
 interface FooterProps {
@@ -38,6 +39,8 @@ export function Footer({
               región. Desde Samaná, Caldas, Colombia, conectando al Oriente de
               Caldas con el mundo.
             </p>
+
+            <SocialFollow />
           </div>
 
           {/* Explore Column */}

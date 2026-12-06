@@ -21,8 +21,19 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('samana_radio_theme');
+          var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (saved === 'dark' || (!saved && prefersDark)) {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-[#FAFAF8] text-[#111D18] antialiased selection:bg-[#F59E0B]/30 selection:text-[#072B20]">
+  <body class="bg-[#FAFAF8] dark:bg-[#061510] text-[#111D18] dark:text-[#EDF4F0] antialiased transition-colors duration-200 selection:bg-[#F59E0B]/30 selection:text-[#072B20] dark:selection:text-white">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

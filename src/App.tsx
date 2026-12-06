@@ -8,11 +8,14 @@ import { NewsSection } from './components/NewsSection';
 import { ParticipationSection } from './components/ParticipationSection';
 import { PlayerBar } from './components/PlayerBar';
 import { PodcastsSection } from './components/PodcastsSection';
+import { RecentSongsSection } from './components/RecentSongsSection';
 import { ScheduleSection } from './components/ScheduleSection';
 import {
   CommunityMessage,
   INITIAL_COMMUNITY_MESSAGES,
   PodcastEpisode,
+  RadioProgram,
+  RecentSong,
   getCurrentProgram
 } from './data/radioData';
 import { radioAudioEngine } from './utils/audioEngine';
@@ -20,13 +23,28 @@ import { radioAudioEngine } from './utils/audioEngine';
 const STORAGE_KEYS = {
   streamUrl: 'samana_radio_stream_url',
   showTitle: 'samana_radio_show_title',
-  messages: 'samana_radio_community_messages'
+  messages: 'samana_radio_community_messages',
+  theme: 'samana_radio_theme'
 };
 
 export default function App() {
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.theme);
+      if (saved === 'dark') return true;
+      if (saved === 'light') return false;
+      return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    } catch {
+      return false;
+    }
+  });
   const [currentProgram, setCurrentProgram] = useState(() => getCurrentProgram());
+  const [scheduleDay, setScheduleDay] = useState<RadioProgram['dayGroup']>(
+    () => getCurrentProgram().dayGroup
+  );
   const [isPlaying, setIsPlaying] = useState(false);
   const [activePodcast, setActivePodcast] = useState<PodcastEpisode | null>(null);
+  const [activeSong, setActiveSong] = useState<RecentSong | null>(null);
   const [volume, setVolume] = useState(0.75);
   const [isMuted, setIsMuted] = useState(false);
   const [modal, setModal] = useState<ModalType>(null);
@@ -58,6 +76,19 @@ export default function App() {
   });
 
   useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+    try {
+      localStorage.setItem(STORAGE_KEYS.theme, isDark ? 'dark' : 'light');
+    } catch {
+      // Ignore storage errors
+    }
+  }, [isDark]);
+
+  const handleToggleTheme = () => {
+    setIsDark((prev) => !prev);
+  };
+
+  useEffect(() => {
     radioAudioEngine.setErrorHandler((msg) => {
       setStatusMessage(msg);
     });
@@ -74,13 +105,14 @@ export default function App() {
 
   const handleToggleLive = () => {
     setStatusMessage(null);
-    if (isPlaying && !activePodcast) {
+    if (isPlaying && !activePodcast && !activeSong) {
       radioAudioEngine.stop();
       setIsPlaying(false);
       return;
     }
 
     setActivePodcast(null);
+    setActiveSong(null);
     setIsPlaying(true);
     void radioAudioEngine.start(streamUrl || undefined, 220);
   };
@@ -93,9 +125,24 @@ export default function App() {
       return;
     }
 
+    setActiveSong(null);
     setActivePodcast(episode);
     setIsPlaying(true);
     void radioAudioEngine.start(undefined, episode.toneBaseHz);
+  };
+
+  const handleToggleSong = (song: RecentSong) => {
+    setStatusMessage(null);
+    if (activeSong?.id === song.id && isPlaying) {
+      radioAudioEngine.stop();
+      setIsPlaying(false);
+      return;
+    }
+
+    setActivePodcast(null);
+    setActiveSong(song);
+    setIsPlaying(true);
+    void radioAudioEngine.start(undefined, song.toneBaseHz);
   };
 
   const handlePlayerBarToggle = () => {
@@ -108,6 +155,9 @@ export default function App() {
     if (activePodcast) {
       setIsPlaying(true);
       void radioAudioEngine.start(undefined, activePodcast.toneBaseHz);
+    } else if (activeSong) {
+      setIsPlaying(true);
+      void radioAudioEngine.start(undefined, activeSong.toneBaseHz);
     } else {
       setIsPlaying(true);
       void radioAudioEngine.start(streamUrl || undefined, 220);
@@ -160,25 +210,51 @@ export default function App() {
     } catch {
       // Ignore storage quota issues
     }
-    if (isPlaying && !activePodcast) {
+    if (isPlaying && !activePodcast && !activeSong) {
       void radioAudioEngine.start(url || undefined, 220);
     }
   };
 
-  const isPlayingLive = isPlaying && !activePodcast;
+  const isPlayingLive = isPlaying && !activePodcast && !activeSong;
   const liveTitle = customShowTitle.trim() || currentProgram.title;
-  const playerTitle = activePodcast ? activePodcast.title : 'La voz que nos une';
+  const playerTitle = activePodcast
+    ? activePodcast.title
+    : activeSong
+      ? activeSong.title
+      : 'La voz que nos une';
   const playerSubtitle = activePodcast
     ? `Podcast · ${activePodcast.host}`
-    : isPlayingLive
-      ? `Al aire · ${liveTitle}`
-      : streamUrl
-        ? 'Señal en vivo configurada'
-        : `En cabina · ${liveTitle}`;
+    : activeSong
+      ? `${activeSong.artist} · ${activeSong.genre}`
+      : isPlayingLive
+        ? `Al aire · ${liveTitle}`
+        : streamUrl
+          ? 'Señal en vivo configurada'
+          : `En cabina · ${liveTitle}`;
+
+  const handleSelectProgramFromSearch = (program: RadioProgram) => {
+    setScheduleDay(program.dayGroup);
+    const el = document.getElementById('programacion');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAFAF8] text-[#111D18]">
-      <Header isPlayingLive={isPlayingLive} onToggleLive={handleToggleLive} />
+    <div className="min-h-screen flex flex-col bg-[#FAFAF8] dark:bg-[#061510] text-[#111D18] dark:text-[#EDF4F0] transition-colors duration-200">
+      <Header
+        isPlayingLive={isPlayingLive}
+        onToggleLive={handleToggleLive}
+        onSelectSong={(song) => {
+          if (activeSong?.id !== song.id || !isPlaying) {
+            handleToggleSong(song);
+          }
+        }}
+        onSelectPodcast={(episode) => {
+          if (activePodcast?.id !== episode.id || !isPlaying) {
+            handleTogglePodcast(episode);
+          }
+        }}
+        onSelectProgram={handleSelectProgramFromSearch}
+      />
 
       <main className="flex-1">
         <HeroSection
@@ -186,6 +262,8 @@ export default function App() {
           onToggleLive={handleToggleLive}
           currentProgram={currentProgram}
           customShowTitle={customShowTitle}
+          isDark={isDark}
+          onToggleTheme={handleToggleTheme}
         />
 
         <NewsSection
@@ -196,6 +274,14 @@ export default function App() {
           currentProgram={currentProgram}
           isPlayingLive={isPlayingLive}
           onToggleLive={handleToggleLive}
+          selectedDay={scheduleDay}
+          onDayChange={setScheduleDay}
+        />
+
+        <RecentSongsSection
+          activeSongId={activeSong?.id ?? null}
+          isPlayingAudio={isPlaying}
+          onToggleSong={handleToggleSong}
         />
 
         <HeritageSection onOpenRegionGuide={() => setModal({ kind: 'region' })} />
@@ -229,13 +315,19 @@ export default function App() {
         onTogglePlay={handlePlayerBarToggle}
         title={playerTitle}
         subtitle={playerSubtitle}
-        modeLabel={activePodcast ? 'Podcast' : 'Radio Online'}
+        modeLabel={
+          activePodcast ? 'Podcast' : activeSong ? 'Historial' : 'Radio Online'
+        }
         volume={volume}
         isMuted={isMuted}
         onVolumeChange={handleVolumeChange}
         onToggleMute={handleToggleMute}
         onOpenStreamConfig={() => setModal({ kind: 'streamConfig' })}
         statusMessage={statusMessage}
+        isDark={isDark}
+        onToggleTheme={handleToggleTheme}
+        activeSongId={activeSong?.id ?? null}
+        onToggleSong={handleToggleSong}
       />
 
       <Modals
