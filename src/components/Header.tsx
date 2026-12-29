@@ -2,6 +2,7 @@ import { Menu, Pause, Play, Search, X } from 'lucide-react';
 import { useState } from 'react';
 import { PodcastEpisode, RadioProgram, RecentSong } from '../data/radioData';
 import { GlobalSearch } from './GlobalSearch';
+import { StationLogo } from './StationLogo';
 import { WeatherWidget } from './WeatherWidget';
 
 interface HeaderProps {
@@ -15,8 +16,8 @@ interface HeaderProps {
 const NAV_LINKS = [
   { href: '#programacion', label: 'Programación' },
   { href: '#noticias', label: 'Noticias' },
-  { href: '#raices', label: 'Nuestra Tierra' },
   { href: '#podcasts', label: 'Podcasts' },
+  { href: '#favoritos', label: 'Favoritos' },
   { href: '#participa', label: 'Participa' }
 ];
 
@@ -33,12 +34,13 @@ export function Header({
   return (
     <header className="relative md:sticky top-0 z-30 bg-[#FAFAF8]/95 dark:bg-[#061510]/95 backdrop-blur-md border-b border-[#E5E7E3] dark:border-[#18352A] transition-colors duration-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 lg:gap-6">
-        {/* Zone 1: Single-line clean wordmark */}
+        {/* Zone 1: Station logo + single-line clean wordmark */}
         <a
           href="#inicio"
-          className="font-display text-base sm:text-lg xl:text-xl font-bold tracking-tight text-[#0B2E22] dark:text-[#F3F8F5] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#16654E] dark:focus-visible:outline-[#4CD4A8]"
+          className="inline-flex items-center gap-2.5 font-display text-base sm:text-lg xl:text-xl font-bold tracking-tight text-[#0B2E22] dark:text-[#F3F8F5] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#16654E] dark:focus-visible:outline-[#4CD4A8]"
         >
-          Samaná Online Estéreo
+          <StationLogo size="sm" />
+          <span className="hidden sm:inline">Samaná Online Estéreo</span>
         </a>
 
         {/* Zone 2: Concise single-line navigation links */}

@@ -1,5 +1,5 @@
 import { CheckCircle2, MapPin, X } from 'lucide-react';
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useState } from 'react';
 import { IMAGES, NewsArticle } from '../data/radioData';
 
 export type ModalType =
@@ -9,8 +9,7 @@ export type ModalType =
   | { kind: 'participation'; mode: 'saludo' | 'cancion' }
   | { kind: 'advertise' }
   | { kind: 'contact' }
-  | { kind: 'privacy' }
-  | { kind: 'streamConfig' };
+  | { kind: 'privacy' };
 
 interface ModalsProps {
   modal: ModalType;
@@ -22,18 +21,12 @@ interface ModalsProps {
     content: string;
     artist?: string;
   }) => void;
-  streamUrl: string;
-  customShowTitle: string;
-  onSaveStreamConfig: (url: string, showTitle: string) => void;
 }
 
 export function Modals({
   modal,
   onClose,
-  onSubmitCommunityMessage,
-  streamUrl,
-  customShowTitle,
-  onSaveStreamConfig
+  onSubmitCommunityMessage
 }: ModalsProps) {
   const [name, setName] = useState('');
   const [location, setLocation] = useState('Samaná, Caldas');
@@ -42,17 +35,6 @@ export function Modals({
   const [email, setEmail] = useState('');
   const [formError, setFormError] = useState('');
   const [submitted, setSubmitted] = useState(false);
-
-  const [draftUrl, setDraftUrl] = useState(streamUrl);
-  const [draftShowTitle, setDraftShowTitle] = useState(customShowTitle);
-
-  useEffect(() => {
-    if (modal?.kind === 'streamConfig') {
-      setDraftUrl(streamUrl);
-      setDraftShowTitle(customShowTitle);
-      setFormError('');
-    }
-  }, [modal, streamUrl, customShowTitle]);
 
   if (!modal) return null;
 
@@ -99,20 +81,6 @@ export function Modals({
     }
     setFormError('');
     setSubmitted(true);
-  };
-
-  const handleStreamSave = (e: FormEvent) => {
-    e.preventDefault();
-    if (
-      draftUrl.trim() &&
-      !/^https?:\/\//i.test(draftUrl.trim())
-    ) {
-      setFormError('La URL del stream debe iniciar con https:// o http://.');
-      return;
-    }
-    setFormError('');
-    onSaveStreamConfig(draftUrl.trim(), draftShowTitle.trim());
-    resetAndClose();
   };
 
   return (
@@ -480,73 +448,6 @@ export function Modals({
               solicitar el retiro de cualquier mensaje publicado escribiendo a
               nuestro equipo de coordinación en Samaná, Caldas.
             </p>
-          </div>
-        )}
-
-        {/* 6. Stream URL Config Modal */}
-        {modal.kind === 'streamConfig' && (
-          <div className="p-6 sm:p-8">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#16654E] dark:text-[#4CD4A8]">
-              Administración de señal
-            </p>
-            <h2 className="mt-1 font-display text-2xl font-bold text-[#111D18] dark:text-[#F3F8F5]">
-              Configurar transmisión en vivo
-            </h2>
-            <p className="mt-1.5 text-sm text-[#4D5E56] dark:text-[#AFC3B9]">
-              Conecta tu servidor Icecast, Shoutcast o flujo MP3 directo. Si lo
-              dejas vacío, el reproductor usará la señal ambiental regional de
-              demostración.
-            </p>
-
-            <form onSubmit={handleStreamSave} className="mt-5 space-y-4">
-              {formError && (
-                <p className="text-xs font-medium text-red-700 dark:text-red-200 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 rounded-lg px-3 py-2">
-                  {formError}
-                </p>
-              )}
-
-              <div>
-                <label className="block text-xs font-semibold text-[#3A4A43] dark:text-[#C0D3CA] mb-1.5">
-                  URL del stream de audio (MP3 / Icecast / AAC)
-                </label>
-                <input
-                  type="text"
-                  value={draftUrl}
-                  onChange={(e) => setDraftUrl(e.target.value)}
-                  placeholder="https://tu-servidor-radio.com/stream"
-                  className="w-full px-3.5 py-2.5 text-sm font-mono rounded-lg bg-white dark:bg-[#071913] border border-[#DCE5E0] dark:border-[#234A3C] text-[#111D18] dark:text-[#F3F8F5] placeholder:text-[#6B7C74] dark:placeholder:text-[#7F9A8E] focus:outline-none focus:border-[#16654E] dark:focus:border-[#4CD4A8]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#3A4A43] dark:text-[#C0D3CA] mb-1.5">
-                  Nombre personalizado del programa actual (opcional)
-                </label>
-                <input
-                  type="text"
-                  value={draftShowTitle}
-                  onChange={(e) => setDraftShowTitle(e.target.value)}
-                  placeholder="Ej. Especial Feria de Samaná"
-                  className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-[#071913] border border-[#DCE5E0] dark:border-[#234A3C] text-[#111D18] dark:text-[#F3F8F5] placeholder:text-[#6B7C74] dark:placeholder:text-[#7F9A8E] focus:outline-none focus:border-[#16654E] dark:focus:border-[#4CD4A8]"
-                />
-              </div>
-
-              <div className="pt-2 flex justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={resetAndClose}
-                  className="px-4 py-2.5 rounded-lg text-sm font-medium text-[#4D5E56] dark:text-[#A8BEB3] hover:bg-[#EFF3F0] dark:hover:bg-[#13382B] cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 rounded-lg text-sm font-semibold bg-[#16654E] text-white hover:bg-[#114E3C] cursor-pointer"
-                >
-                  Guardar configuración
-                </button>
-              </div>
-            </form>
           </div>
         )}
       </div>

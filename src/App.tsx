@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { FavoritesSection } from './components/FavoritesSection';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { HeritageSection } from './components/HeritageSection';
@@ -6,25 +7,28 @@ import { HeroSection } from './components/HeroSection';
 import { ModalType, Modals } from './components/Modals';
 import { NewsSection } from './components/NewsSection';
 import { ParticipationSection } from './components/ParticipationSection';
-import { PlayerBar } from './components/PlayerBar';
 import { PodcastsSection } from './components/PodcastsSection';
 import { RecentSongsSection } from './components/RecentSongsSection';
 import { ScheduleSection } from './components/ScheduleSection';
 import {
   CommunityMessage,
+  FavoritesState,
   INITIAL_COMMUNITY_MESSAGES,
-  PodcastEpisode,
   RadioProgram,
-  RecentSong,
   getCurrentProgram
 } from './data/radioData';
-import { radioAudioEngine } from './utils/audioEngine';
+import { useLiveRadio } from './hooks/useLiveRadio';
 
 const STORAGE_KEYS = {
-  streamUrl: 'samana_radio_stream_url',
-  showTitle: 'samana_radio_show_title',
   messages: 'samana_radio_community_messages',
-  theme: 'samana_radio_theme'
+  theme: 'samana_radio_theme',
+  favorites: 'samana_radio_favorites'
+};
+
+const EMPTY_FAVORITES: FavoritesState = {
+  programs: [],
+  podcasts: [],
+  songs: []
 };
 
 export default function App() {
@@ -42,29 +46,10 @@ export default function App() {
   const [scheduleDay, setScheduleDay] = useState<RadioProgram['dayGroup']>(
     () => getCurrentProgram().dayGroup
   );
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [activePodcast, setActivePodcast] = useState<PodcastEpisode | null>(null);
-  const [activeSong, setActiveSong] = useState<RecentSong | null>(null);
-  const [volume, setVolume] = useState(0.75);
-  const [isMuted, setIsMuted] = useState(false);
   const [modal, setModal] = useState<ModalType>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-
-  const [streamUrl, setStreamUrl] = useState(() => {
-    try {
-      return localStorage.getItem(STORAGE_KEYS.streamUrl) || '';
-    } catch {
-      return '';
-    }
-  });
-
-  const [customShowTitle, setCustomShowTitle] = useState(() => {
-    try {
-      return localStorage.getItem(STORAGE_KEYS.showTitle) || '';
-    } catch {
-      return '';
-    }
-  });
+  const [isLiveHighlighted, setIsLiveHighlighted] = useState(false);
+  const highlightTimerRef = useRef<number | null>(null);
+  const radio = useLiveRadio();
 
   const [communityMessages, setCommunityMessages] = useState<CommunityMessage[]>(() => {
     try {
@@ -72,6 +57,21 @@ export default function App() {
       return saved ? (JSON.parse(saved) as CommunityMessage[]) : INITIAL_COMMUNITY_MESSAGES;
     } catch {
       return INITIAL_COMMUNITY_MESSAGES;
+    }
+  });
+
+  const [favorites, setFavorites] = useState<FavoritesState>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.favorites);
+      if (!saved) return EMPTY_FAVORITES;
+      const parsed = JSON.parse(saved) as Partial<FavoritesState>;
+      return {
+        programs: Array.isArray(parsed.programs) ? parsed.programs : [],
+        podcasts: Array.isArray(parsed.podcasts) ? parsed.podcasts : [],
+        songs: Array.isArray(parsed.songs) ? parsed.songs : []
+      };
+    } catch {
+      return EMPTY_FAVORITES;
     }
   });
 
@@ -84,99 +84,60 @@ export default function App() {
     }
   }, [isDark]);
 
-  const handleToggleTheme = () => {
-    setIsDark((prev) => !prev);
-  };
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.favorites, JSON.stringify(favorites));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [favorites]);
 
   useEffect(() => {
-    radioAudioEngine.setErrorHandler((msg) => {
-      setStatusMessage(msg);
-    });
-
     const interval = window.setInterval(() => {
       setCurrentProgram(getCurrentProgram());
     }, 60_000);
 
     return () => {
       clearInterval(interval);
-      radioAudioEngine.stop();
+      if (highlightTimerRef.current !== null) {
+        clearTimeout(highlightTimerRef.current);
+      }
     };
   }, []);
 
-  const handleToggleLive = () => {
-    setStatusMessage(null);
-    if (isPlaying && !activePodcast && !activeSong) {
-      radioAudioEngine.stop();
-      setIsPlaying(false);
-      return;
-    }
-
-    setActivePodcast(null);
-    setActiveSong(null);
-    setIsPlaying(true);
-    void radioAudioEngine.start(streamUrl || undefined, 220);
+  const toggleFavorite = (category: keyof FavoritesState, id: string) => {
+    setFavorites((prev) => {
+      const exists = prev[category].includes(id);
+      return {
+        ...prev,
+        [category]: exists
+          ? prev[category].filter((item) => item !== id)
+          : [id, ...prev[category]]
+      };
+    });
   };
 
-  const handleTogglePodcast = (episode: PodcastEpisode) => {
-    setStatusMessage(null);
-    if (activePodcast?.id === episode.id && isPlaying) {
-      radioAudioEngine.stop();
-      setIsPlaying(false);
-      return;
-    }
-
-    setActiveSong(null);
-    setActivePodcast(episode);
-    setIsPlaying(true);
-    void radioAudioEngine.start(undefined, episode.toneBaseHz);
+  const handleToggleTheme = () => {
+    setIsDark((prev) => !prev);
   };
 
-  const handleToggleSong = (song: RecentSong) => {
-    setStatusMessage(null);
-    if (activeSong?.id === song.id && isPlaying) {
-      radioAudioEngine.stop();
-      setIsPlaying(false);
-      return;
+  const focusLivePlayer = () => {
+    const el = document.getElementById('reproductor-en-vivo');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setIsLiveHighlighted(true);
+    if (highlightTimerRef.current !== null) {
+      clearTimeout(highlightTimerRef.current);
     }
-
-    setActivePodcast(null);
-    setActiveSong(song);
-    setIsPlaying(true);
-    void radioAudioEngine.start(undefined, song.toneBaseHz);
+    highlightTimerRef.current = window.setTimeout(() => {
+      setIsLiveHighlighted(false);
+    }, 2200);
   };
 
-  const handlePlayerBarToggle = () => {
-    if (isPlaying) {
-      radioAudioEngine.stop();
-      setIsPlaying(false);
-      return;
+  const handleListenLive = () => {
+    focusLivePlayer();
+    if (!radio.isPlaying && !radio.isBuffering) {
+      radio.startPlay();
     }
-
-    if (activePodcast) {
-      setIsPlaying(true);
-      void radioAudioEngine.start(undefined, activePodcast.toneBaseHz);
-    } else if (activeSong) {
-      setIsPlaying(true);
-      void radioAudioEngine.start(undefined, activeSong.toneBaseHz);
-    } else {
-      setIsPlaying(true);
-      void radioAudioEngine.start(streamUrl || undefined, 220);
-    }
-  };
-
-  const handleVolumeChange = (nextVol: number) => {
-    setVolume(nextVol);
-    if (nextVol > 0 && isMuted) {
-      setIsMuted(false);
-      radioAudioEngine.setMuted(false);
-    }
-    radioAudioEngine.setVolume(nextVol);
-  };
-
-  const handleToggleMute = () => {
-    const nextMuted = !isMuted;
-    setIsMuted(nextMuted);
-    radioAudioEngine.setMuted(nextMuted);
   };
 
   const handleSubmitCommunityMessage = (payload: {
@@ -200,70 +161,36 @@ export default function App() {
     }
   };
 
-  const handleSaveStreamConfig = (url: string, showTitle: string) => {
-    setStreamUrl(url);
-    setCustomShowTitle(showTitle);
-    setStatusMessage(null);
-    try {
-      localStorage.setItem(STORAGE_KEYS.streamUrl, url);
-      localStorage.setItem(STORAGE_KEYS.showTitle, showTitle);
-    } catch {
-      // Ignore storage quota issues
-    }
-    if (isPlaying && !activePodcast && !activeSong) {
-      void radioAudioEngine.start(url || undefined, 220);
-    }
-  };
-
-  const isPlayingLive = isPlaying && !activePodcast && !activeSong;
-  const liveTitle = customShowTitle.trim() || currentProgram.title;
-  const playerTitle = activePodcast
-    ? activePodcast.title
-    : activeSong
-      ? activeSong.title
-      : 'La voz que nos une';
-  const playerSubtitle = activePodcast
-    ? `Podcast · ${activePodcast.host}`
-    : activeSong
-      ? `${activeSong.artist} · ${activeSong.genre}`
-      : isPlayingLive
-        ? `Al aire · ${liveTitle}`
-        : streamUrl
-          ? 'Señal en vivo configurada'
-          : `En cabina · ${liveTitle}`;
-
   const handleSelectProgramFromSearch = (program: RadioProgram) => {
     setScheduleDay(program.dayGroup);
-    const el = document.getElementById('programacion');
-    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document
+      .getElementById('programacion')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const scrollToSection = (sectionId: string) => {
+    document
+      .getElementById(sectionId)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAFAF8] dark:bg-[#061510] text-[#111D18] dark:text-[#EDF4F0] transition-colors duration-200">
       <Header
-        isPlayingLive={isPlayingLive}
-        onToggleLive={handleToggleLive}
-        onSelectSong={(song) => {
-          if (activeSong?.id !== song.id || !isPlaying) {
-            handleToggleSong(song);
-          }
-        }}
-        onSelectPodcast={(episode) => {
-          if (activePodcast?.id !== episode.id || !isPlaying) {
-            handleTogglePodcast(episode);
-          }
-        }}
+        isPlayingLive={radio.isPlaying}
+        onToggleLive={radio.togglePlay}
+        onSelectSong={() => scrollToSection('canciones-recientes')}
+        onSelectPodcast={() => scrollToSection('podcasts')}
         onSelectProgram={handleSelectProgramFromSearch}
       />
 
       <main className="flex-1">
         <HeroSection
-          isPlayingLive={isPlayingLive}
-          onToggleLive={handleToggleLive}
           currentProgram={currentProgram}
-          customShowTitle={customShowTitle}
           isDark={isDark}
           onToggleTheme={handleToggleTheme}
+          isLiveHighlighted={isLiveHighlighted}
+          radio={radio}
         />
 
         <NewsSection
@@ -272,24 +199,34 @@ export default function App() {
 
         <ScheduleSection
           currentProgram={currentProgram}
-          isPlayingLive={isPlayingLive}
-          onToggleLive={handleToggleLive}
+          onFocusLivePlayer={handleListenLive}
           selectedDay={scheduleDay}
           onDayChange={setScheduleDay}
+          favoriteProgramIds={favorites.programs}
+          onToggleFavoriteProgram={(id) => toggleFavorite('programs', id)}
         />
 
         <RecentSongsSection
-          activeSongId={activeSong?.id ?? null}
-          isPlayingAudio={isPlaying}
-          onToggleSong={handleToggleSong}
+          favoriteSongIds={favorites.songs}
+          onToggleFavoriteSong={(id) => toggleFavorite('songs', id)}
         />
 
         <HeritageSection onOpenRegionGuide={() => setModal({ kind: 'region' })} />
 
         <PodcastsSection
-          activePodcastId={activePodcast?.id ?? null}
-          isPlayingAudio={isPlaying}
-          onTogglePodcast={handleTogglePodcast}
+          favoritePodcastIds={favorites.podcasts}
+          onToggleFavoritePodcast={(id) => toggleFavorite('podcasts', id)}
+        />
+
+        <FavoritesSection
+          favorites={favorites}
+          currentProgramId={currentProgram.id}
+          onToggleFavoriteProgram={(id) => toggleFavorite('programs', id)}
+          onToggleFavoritePodcast={(id) => toggleFavorite('podcasts', id)}
+          onToggleFavoriteSong={(id) => toggleFavorite('songs', id)}
+          onClearFavorites={() => setFavorites(EMPTY_FAVORITES)}
+          onFocusLivePlayer={handleListenLive}
+          onJumpToProgram={handleSelectProgramFromSearch}
         />
 
         <ParticipationSection
@@ -307,36 +244,13 @@ export default function App() {
         onOpenAdvertise={() => setModal({ kind: 'advertise' })}
         onOpenContact={() => setModal({ kind: 'contact' })}
         onOpenPrivacy={() => setModal({ kind: 'privacy' })}
-        onOpenStreamConfig={() => setModal({ kind: 'streamConfig' })}
-      />
-
-      <PlayerBar
-        isPlaying={isPlaying}
-        onTogglePlay={handlePlayerBarToggle}
-        title={playerTitle}
-        subtitle={playerSubtitle}
-        modeLabel={
-          activePodcast ? 'Podcast' : activeSong ? 'Historial' : 'Radio Online'
-        }
-        volume={volume}
-        isMuted={isMuted}
-        onVolumeChange={handleVolumeChange}
-        onToggleMute={handleToggleMute}
-        onOpenStreamConfig={() => setModal({ kind: 'streamConfig' })}
-        statusMessage={statusMessage}
-        isDark={isDark}
-        onToggleTheme={handleToggleTheme}
-        activeSongId={activeSong?.id ?? null}
-        onToggleSong={handleToggleSong}
+        onListenLive={handleListenLive}
       />
 
       <Modals
         modal={modal}
         onClose={() => setModal(null)}
         onSubmitCommunityMessage={handleSubmitCommunityMessage}
-        streamUrl={streamUrl}
-        customShowTitle={customShowTitle}
-        onSaveStreamConfig={handleSaveStreamConfig}
       />
     </div>
   );

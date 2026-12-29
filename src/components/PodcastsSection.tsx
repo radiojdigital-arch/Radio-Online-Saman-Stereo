@@ -1,11 +1,10 @@
-import { ArrowRight, Headphones, Pause, Play, Search } from 'lucide-react';
+import { ArrowRight, Headphones, Heart, Search } from 'lucide-react';
 import { useState } from 'react';
 import { PODCAST_EPISODES, PodcastEpisode } from '../data/radioData';
 
 interface PodcastsSectionProps {
-  activePodcastId: string | null;
-  isPlayingAudio: boolean;
-  onTogglePodcast: (episode: PodcastEpisode) => void;
+  favoritePodcastIds: string[];
+  onToggleFavoritePodcast: (id: string) => void;
 }
 
 const PODCAST_CATEGORIES: Array<'Todos' | PodcastEpisode['category']> = [
@@ -16,9 +15,8 @@ const PODCAST_CATEGORIES: Array<'Todos' | PodcastEpisode['category']> = [
 ];
 
 export function PodcastsSection({
-  activePodcastId,
-  isPlayingAudio,
-  onTogglePodcast
+  favoritePodcastIds,
+  onToggleFavoritePodcast
 }: PodcastsSectionProps) {
   const [selectedCategory, setSelectedCategory] =
     useState<'Todos' | PodcastEpisode['category']>('Todos');
@@ -139,17 +137,10 @@ export function PodcastsSection({
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {filteredEpisodes.map((episode) => {
-              const isCurrent = activePodcastId === episode.id;
-              const isEpPlaying = isCurrent && isPlayingAudio;
-
               return (
                 <article
                   key={episode.id}
-                  className={`bg-white dark:bg-[#0F2B21] rounded-2xl p-6 border transition-colors flex items-start justify-between gap-5 ${
-                    isCurrent
-                      ? 'border-[#16654E] dark:border-[#4CD4A8] shadow-xs'
-                      : 'border-[#D5E6DF] dark:border-[#1E4436] hover:border-[#9EC4B5] dark:hover:border-[#2E6651]'
-                  }`}
+                  className="bg-white dark:bg-[#0F2B21] rounded-2xl p-6 border transition-colors flex items-start justify-between gap-5 border-[#D5E6DF] dark:border-[#1E4436] hover:border-[#9EC4B5] dark:hover:border-[#2E6651]"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#576760] dark:text-[#96AEA3]">
@@ -175,26 +166,37 @@ export function PodcastsSection({
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onTogglePodcast(episode)}
-                    aria-label={
-                      isEpPlaying
-                        ? `Pausar ${episode.title}`
-                        : `Reproducir ${episode.title}`
-                    }
-                    className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16654E] dark:focus-visible:outline-[#4CD4A8] ${
-                      isEpPlaying
-                        ? 'bg-[#16654E] text-white'
-                        : 'bg-[#F59E0B] text-[#0B1F17] hover:bg-[#FBBF24]'
-                    }`}
-                  >
-                    {isEpPlaying ? (
-                      <Pause className="w-5 h-5 fill-current" aria-hidden="true" />
-                    ) : (
-                      <Play className="w-5 h-5 fill-current ml-0.5" aria-hidden="true" />
-                    )}
-                  </button>
+                  <div className="flex flex-col items-center gap-2 shrink-0">
+                    <div
+                      className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-[#E9F4EF] dark:bg-[#13382B] text-[#16654E] dark:text-[#4CD4A8]"
+                      aria-hidden="true"
+                    >
+                      <Headphones className="w-4 h-4" />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => onToggleFavoritePodcast(episode.id)}
+                      aria-pressed={favoritePodcastIds.includes(episode.id)}
+                      aria-label={
+                        favoritePodcastIds.includes(episode.id)
+                          ? `Quitar ${episode.title} de favoritos`
+                          : `Guardar ${episode.title} en favoritos`
+                      }
+                      className={`w-10 h-10 rounded-lg border flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16654E] dark:focus-visible:outline-[#4CD4A8] ${
+                        favoritePodcastIds.includes(episode.id)
+                          ? 'border-[#FECDD3] dark:border-[#881337] bg-[#FFF1F2] dark:bg-[#4C0519]/50 text-[#E11D48] dark:text-[#FB7185]'
+                          : 'border-[#DCE5E0] dark:border-[#234A3C] text-[#64756D] dark:text-[#8FA89C] hover:text-[#E11D48] dark:hover:text-[#FB7185] hover:border-[#FECDD3] dark:hover:border-[#881337]'
+                      }`}
+                    >
+                      <Heart
+                        className={`w-4 h-4 ${
+                          favoritePodcastIds.includes(episode.id) ? 'fill-current' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </div>
                 </article>
               );
             })}

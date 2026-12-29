@@ -58,6 +58,12 @@ export interface RecentSong {
   toneBaseHz: number;
 }
 
+export interface FavoritesState {
+  programs: string[];
+  podcasts: string[];
+  songs: string[];
+}
+
 export const IMAGES = {
   heroMountains: '/src/assets/images/hero_samana_mountains_1796580637050.jpg',
   culturaPueblo: '/src/assets/images/cultura_pueblo_caldas_1796580636806.jpg',

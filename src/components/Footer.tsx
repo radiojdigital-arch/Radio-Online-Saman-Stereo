@@ -6,17 +6,17 @@ interface FooterProps {
   onOpenAdvertise: () => void;
   onOpenContact: () => void;
   onOpenPrivacy: () => void;
-  onOpenStreamConfig: () => void;
+  onListenLive: () => void;
 }
 
 export function Footer({
   onOpenAdvertise,
   onOpenContact,
   onOpenPrivacy,
-  onOpenStreamConfig
+  onListenLive
 }: FooterProps) {
   return (
-    <footer className="bg-[#062B20] text-[#D7E6DF] pb-24">
+    <footer className="bg-[#062B20] text-[#D7E6DF]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-10">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-12">
           {/* Station Brand Column */}
@@ -75,6 +75,14 @@ export function Footer({
               </li>
               <li>
                 <a
+                  href="#favoritos"
+                  className="hover:text-white transition-colors"
+                >
+                  Mis favoritos
+                </a>
+              </li>
+              <li>
+                <a
                   href="#raices"
                   className="hover:text-white transition-colors"
                 >
@@ -121,10 +129,10 @@ export function Footer({
               <li>
                 <button
                   type="button"
-                  onClick={onOpenStreamConfig}
+                  onClick={onListenLive}
                   className="hover:text-white transition-colors cursor-pointer"
                 >
-                  Administración de señal
+                  Escuchar en vivo
                 </button>
               </li>
             </ul>

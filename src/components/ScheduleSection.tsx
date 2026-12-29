@@ -1,13 +1,14 @@
-import { Play, Pause, Radio } from 'lucide-react';
+import { Heart, Play, Radio } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { PROGRAM_SCHEDULE, RadioProgram } from '../data/radioData';
 
 interface ScheduleSectionProps {
   currentProgram: RadioProgram;
-  isPlayingLive: boolean;
-  onToggleLive: () => void;
+  onFocusLivePlayer: () => void;
   selectedDay?: RadioProgram['dayGroup'];
   onDayChange?: (day: RadioProgram['dayGroup']) => void;
+  favoriteProgramIds: string[];
+  onToggleFavoriteProgram: (id: string) => void;
 }
 
 const DAY_GROUPS: RadioProgram['dayGroup'][] = [
@@ -18,10 +19,11 @@ const DAY_GROUPS: RadioProgram['dayGroup'][] = [
 
 export function ScheduleSection({
   currentProgram,
-  isPlayingLive,
-  onToggleLive,
+  onFocusLivePlayer,
   selectedDay,
-  onDayChange
+  onDayChange,
+  favoriteProgramIds,
+  onToggleFavoriteProgram
 }: ScheduleSectionProps) {
   const [internalDay, setInternalDay] = useState<RadioProgram['dayGroup']>(
     selectedDay ?? currentProgram.dayGroup
@@ -125,25 +127,41 @@ export function ScheduleSection({
                   </div>
                 </div>
 
-                {isLiveNow && (
+                <div className="flex items-center gap-3 shrink-0 self-start md:self-center">
+                  {isLiveNow && (
+                    <button
+                      type="button"
+                      onClick={onFocusLivePlayer}
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-[#F59E0B] text-[#0B1F17] hover:bg-[#FBBF24] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                      <span>Sintonizar ahora</span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
-                    onClick={onToggleLive}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-[#F59E0B] text-[#0B1F17] hover:bg-[#FBBF24] transition-colors cursor-pointer whitespace-nowrap shrink-0 self-start md:self-center"
+                    onClick={() => onToggleFavoriteProgram(program.id)}
+                    aria-pressed={favoriteProgramIds.includes(program.id)}
+                    aria-label={
+                      favoriteProgramIds.includes(program.id)
+                        ? `Quitar ${program.title} de favoritos`
+                        : `Guardar ${program.title} en favoritos`
+                    }
+                    className={`w-10 h-10 rounded-lg border flex items-center justify-center transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16654E] dark:focus-visible:outline-[#4CD4A8] ${
+                      favoriteProgramIds.includes(program.id)
+                        ? 'border-[#FECDD3] dark:border-[#881337] bg-[#FFF1F2] dark:bg-[#4C0519]/50 text-[#E11D48] dark:text-[#FB7185]'
+                        : 'border-[#DCE5E0] dark:border-[#234A3C] text-[#64756D] dark:text-[#8FA89C] hover:text-[#E11D48] dark:hover:text-[#FB7185] hover:border-[#FECDD3] dark:hover:border-[#881337]'
+                    }`}
                   >
-                    {isPlayingLive ? (
-                      <>
-                        <Pause className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-                        <span>Pausar</span>
-                      </>
-                    ) : (
-                      <>
-                        <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-                        <span>Sintonizar ahora</span>
-                      </>
-                    )}
+                    <Heart
+                      className={`w-4 h-4 ${
+                        favoriteProgramIds.includes(program.id) ? 'fill-current' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
                   </button>
-                )}
+                </div>
               </div>
             );
           })}
