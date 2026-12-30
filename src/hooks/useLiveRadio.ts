@@ -7,21 +7,84 @@ export const LIVE_PLAYER_URL =
 export const LIVE_STREAM_URL =
   'https://hls.cloudrad.io/bf4170a6/stream.m3u8?from=p-16ea50cd';
 
+const EQ_STORAGE_KEY = 'samana_radio_eq';
+
+export const EQ_MIN_DB = -12;
+export const EQ_MAX_DB = 12;
+
+export interface EqSettings {
+  bass: number;
+  mid: number;
+  treble: number;
+}
+
+export const DEFAULT_EQ: EqSettings = {
+  bass: 0,
+  mid: 0,
+  treble: 0
+};
+
+export interface EqPreset {
+  id: string;
+  label: string;
+  values: EqSettings;
+}
+
+export const EQ_PRESETS: EqPreset[] = [
+  { id: 'flat', label: 'Plano', values: { bass: 0, mid: 0, treble: 0 } },
+  { id: 'voice', label: 'Voz', values: { bass: -2, mid: 4, treble: 2 } },
+  { id: 'music', label: 'Música', values: { bass: 3, mid: 0, treble: 3 } },
+  { id: 'bass', label: 'Graves+', values: { bass: 6, mid: -1, treble: 1 } }
+];
+
+function clampDb(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(EQ_MIN_DB, Math.min(EQ_MAX_DB, Math.round(value)));
+}
+
+function loadSavedEq(): EqSettings {
+  try {
+    const raw = localStorage.getItem(EQ_STORAGE_KEY);
+    if (!raw) return DEFAULT_EQ;
+    const parsed = JSON.parse(raw) as Partial<EqSettings>;
+    return {
+      bass: typeof parsed.bass === 'number' ? clampDb(parsed.bass) : 0,
+      mid: typeof parsed.mid === 'number' ? clampDb(parsed.mid) : 0,
+      treble: typeof parsed.treble === 'number' ? clampDb(parsed.treble) : 0
+    };
+  } catch {
+    return DEFAULT_EQ;
+  }
+}
+
 export interface LiveRadioController {
   isPlaying: boolean;
   isBuffering: boolean;
   error: string | null;
   volume: number;
   isMuted: boolean;
+  eq: EqSettings;
   togglePlay: () => void;
   startPlay: () => void;
   setVolume: (next: number) => void;
   toggleMute: () => void;
+  setEqBand: (band: keyof EqSettings, value: number) => void;
+  applyEqSettings: (next: EqSettings) => void;
+  resetEq: () => void;
+}
+
+interface AudioEqGraph {
+  ctx: AudioContext;
+  source: MediaElementAudioSourceNode;
+  bass: BiquadFilterNode;
+  mid: BiquadFilterNode;
+  treble: BiquadFilterNode;
 }
 
 export function useLiveRadio(): LiveRadioController {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const hlsRef = useRef<Hls | null>(null);
+  const eqGraphRef = useRef<AudioEqGraph | null>(null);
   const desiredPlayingRef = useRef(false);
 
   const [isPlaying, setIsPlaying] = useState(false);
@@ -29,6 +92,74 @@ export function useLiveRadio(): LiveRadioController {
   const [error, setError] = useState<string | null>(null);
   const [volume, setVolumeState] = useState(0.85);
   const [isMuted, setIsMuted] = useState(false);
+  const [eq, setEq] = useState<EqSettings>(loadSavedEq);
+
+  const eqRef = useRef<EqSettings>(eq);
+  useEffect(() => {
+    eqRef.current = eq;
+    try {
+      localStorage.setItem(EQ_STORAGE_KEY, JSON.stringify(eq));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [eq]);
+
+  const applyFilterGains = useCallback((settings: EqSettings) => {
+    const graph = eqGraphRef.current;
+    if (!graph) return;
+    const now = graph.ctx.currentTime;
+    graph.bass.gain.setTargetAtTime(settings.bass, now, 0.02);
+    graph.mid.gain.setTargetAtTime(settings.mid, now, 0.02);
+    graph.treble.gain.setTargetAtTime(settings.treble, now, 0.02);
+  }, []);
+
+  const ensureEqGraph = useCallback((audio: HTMLAudioElement) => {
+    if (eqGraphRef.current) {
+      if (eqGraphRef.current.ctx.state === 'suspended') {
+        void eqGraphRef.current.ctx.resume().catch(() => {});
+      }
+      return;
+    }
+
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (!AudioCtx) return;
+
+      const ctx = new AudioCtx();
+      const source = ctx.createMediaElementSource(audio);
+
+      const bass = ctx.createBiquadFilter();
+      bass.type = 'lowshelf';
+      bass.frequency.value = 200;
+      bass.gain.value = eqRef.current.bass;
+
+      const mid = ctx.createBiquadFilter();
+      mid.type = 'peaking';
+      mid.frequency.value = 1000;
+      mid.Q.value = 1.0;
+      mid.gain.value = eqRef.current.mid;
+
+      const treble = ctx.createBiquadFilter();
+      treble.type = 'highshelf';
+      treble.frequency.value = 3200;
+      treble.gain.value = eqRef.current.treble;
+
+      source.connect(bass);
+      bass.connect(mid);
+      mid.connect(treble);
+      treble.connect(ctx.destination);
+
+      eqGraphRef.current = { ctx, source, bass, mid, treble };
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
+      }
+    } catch {
+      // Fallback gracefully to direct element playback if Web Audio graph is unavailable
+    }
+  }, []);
 
   const destroyHls = useCallback(() => {
     if (hlsRef.current) {
@@ -43,6 +174,7 @@ export function useLiveRadio(): LiveRadioController {
     }
 
     const audio = new Audio();
+    audio.crossOrigin = 'anonymous';
     audio.preload = 'none';
     audio.volume = isMuted ? 0 : volume;
     audio.muted = isMuted;
@@ -103,6 +235,7 @@ export function useLiveRadio(): LiveRadioController {
     const audio = ensureAudioElement();
     audio.volume = isMuted ? 0 : volume;
     audio.muted = isMuted;
+    ensureEqGraph(audio);
 
     destroyHls();
 
@@ -160,7 +293,7 @@ export function useLiveRadio(): LiveRadioController {
     setIsPlaying(false);
     setIsBuffering(false);
     setError('Tu navegador no es compatible con la señal en vivo.');
-  }, [destroyHls, ensureAudioElement, isMuted, volume]);
+  }, [destroyHls, ensureAudioElement, ensureEqGraph, isMuted, volume]);
 
   const togglePlay = useCallback(() => {
     if (isPlaying || isBuffering) {
@@ -195,6 +328,36 @@ export function useLiveRadio(): LiveRadioController {
     });
   }, [volume]);
 
+  const setEqBand = useCallback(
+    (band: keyof EqSettings, value: number) => {
+      const clamped = clampDb(value);
+      setEq((prev) => {
+        const next = { ...prev, [band]: clamped };
+        applyFilterGains(next);
+        return next;
+      });
+    },
+    [applyFilterGains]
+  );
+
+  const applyEqSettings = useCallback(
+    (next: EqSettings) => {
+      const sanitized: EqSettings = {
+        bass: clampDb(next.bass),
+        mid: clampDb(next.mid),
+        treble: clampDb(next.treble)
+      };
+      setEq(sanitized);
+      applyFilterGains(sanitized);
+    },
+    [applyFilterGains]
+  );
+
+  const resetEq = useCallback(() => {
+    setEq(DEFAULT_EQ);
+    applyFilterGains(DEFAULT_EQ);
+  }, [applyFilterGains]);
+
   useEffect(() => {
     return () => {
       desiredPlayingRef.current = false;
@@ -203,6 +366,10 @@ export function useLiveRadio(): LiveRadioController {
         audioRef.current.pause();
         audioRef.current.removeAttribute('src');
         audioRef.current = null;
+      }
+      if (eqGraphRef.current) {
+        void eqGraphRef.current.ctx.close().catch(() => {});
+        eqGraphRef.current = null;
       }
     };
   }, [destroyHls]);
@@ -213,9 +380,13 @@ export function useLiveRadio(): LiveRadioController {
     error,
     volume,
     isMuted,
+    eq,
     togglePlay,
     startPlay,
     setVolume,
-    toggleMute
+    toggleMute,
+    setEqBand,
+    applyEqSettings,
+    resetEq
   };
 }

@@ -1,4 +1,4 @@
-import { MessageSquare, Mic, Music2 } from 'lucide-react';
+import { MessageSquare, Mic, Music2, ShieldAlert } from 'lucide-react';
 import { CommunityMessage } from '../data/radioData';
 
 interface ParticipationSectionProps {
@@ -99,6 +99,27 @@ export function ParticipationSection({
             </div>
           </div>
         )}
+
+        {/* Serious Community Guidelines Notice */}
+        <div
+          role="note"
+          className="mt-8 flex items-start gap-3 rounded-xl border border-amber-300/80 dark:border-amber-700/60 bg-amber-50/90 dark:bg-amber-950/30 px-4 py-3.5 text-amber-950 dark:text-amber-100"
+        >
+          <ShieldAlert
+            className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5"
+            aria-hidden="true"
+          />
+          <p className="text-xs sm:text-sm leading-relaxed">
+            <strong className="font-bold">Compromiso de respeto:</strong> Todos los
+            saludos y peticiones de canción pasan por una revisión automática antes de
+            publicarse. Te invitamos a enviar mensajes serios y libres de{' '}
+            <strong className="font-semibold">
+              odio, groserías, política partidista, racismo, discriminación, acoso o
+              violencia
+            </strong>
+            . Los textos que incumplan estas normas no serán publicados ni leídos al aire.
+          </p>
+        </div>
       </div>
     </section>
   );

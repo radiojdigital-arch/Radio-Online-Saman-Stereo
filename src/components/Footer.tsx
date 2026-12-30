@@ -26,7 +26,7 @@ export function Footer({
               <div>
                 <p className="font-display text-lg font-extrabold tracking-tight text-white leading-tight">
                   SAMANÁ
-                  <span className="block">ONLINE ESTÉREO</span>
+                  <span className="block">EN LINEA ESTEREO</span>
                 </p>
                 <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#4CC9A0]">
                   La voz que nos une

@@ -1,6 +1,19 @@
-import { Check, Copy, Loader2, Pause, Play, Volume2, VolumeX } from 'lucide-react';
-import { useState } from 'react';
-import { LIVE_PLAYER_URL, LiveRadioController } from '../hooks/useLiveRadio';
+import {
+  Loader2,
+  Pause,
+  Play,
+  RotateCcw,
+  SlidersHorizontal,
+  Volume2,
+  VolumeX
+} from 'lucide-react';
+import {
+  EQ_MAX_DB,
+  EQ_MIN_DB,
+  EQ_PRESETS,
+  EqSettings,
+  LiveRadioController
+} from '../hooks/useLiveRadio';
 import { StationLogo } from './StationLogo';
 
 interface LivePlayerCardProps {
@@ -8,22 +21,25 @@ interface LivePlayerCardProps {
   isHighlighted?: boolean;
 }
 
+const EQ_BANDS: Array<{
+  key: keyof EqSettings;
+  label: string;
+  freq: string;
+}> = [
+  { key: 'bass', label: 'Graves', freq: '200 Hz' },
+  { key: 'mid', label: 'Medios', freq: '1 kHz' },
+  { key: 'treble', label: 'Agudos', freq: '3.2 kHz' }
+];
+
+function formatDb(value: number): string {
+  if (value > 0) return `+${value} dB`;
+  return `${value} dB`;
+}
+
 export function LivePlayerCard({
   radio,
   isHighlighted = false
 }: LivePlayerCardProps) {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopyUrl = async () => {
-    try {
-      await navigator.clipboard.writeText(LIVE_PLAYER_URL);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
-  };
-
   const statusText = radio.error
     ? 'Error de conexión'
     : radio.isBuffering
@@ -32,9 +48,12 @@ export function LivePlayerCard({
         ? 'Reproduciendo en vivo'
         : 'Listo para reproducir';
 
+  const isFlat =
+    radio.eq.bass === 0 && radio.eq.mid === 0 && radio.eq.treble === 0;
+
   return (
     <div
-      className={`w-full max-w-[390px] rounded-2xl bg-[#07261C] text-white border border-[#1E4436] p-6 shadow-md transition-shadow duration-300 ${
+      className={`w-full max-w-[400px] rounded-2xl bg-[#07261C] text-white border border-[#1E4436] p-6 shadow-md transition-shadow duration-300 ${
         isHighlighted
           ? 'ring-2 ring-[#F59E0B] ring-offset-4 ring-offset-white dark:ring-offset-[#0B221A]'
           : ''
@@ -47,7 +66,7 @@ export function LivePlayerCard({
             Señal digital en vivo
           </p>
           <h3 className="mt-0.5 font-display text-lg font-bold text-white leading-tight">
-            Samaná en Línea Estéreo
+            Samaná en línea estéreo
           </h3>
           <p className="mt-1 text-xs text-[#9AC2B2]">{statusText}</p>
         </div>
@@ -133,6 +152,94 @@ export function LivePlayerCard({
         </div>
       </div>
 
+      {/* Interactive 3-band Equalizer */}
+      <div className="mt-4 rounded-xl bg-[#041912] border border-white/10 p-4">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#4CC9A0]">
+            <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Ecualizador</span>
+          </div>
+
+          {!isFlat && (
+            <button
+              type="button"
+              onClick={radio.resetEq}
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#B7CEC3] hover:text-white transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" aria-hidden="true" />
+              <span>Restablecer</span>
+            </button>
+          )}
+        </div>
+
+        {/* Presets */}
+        <div
+          role="group"
+          aria-label="Perfiles de ecualización"
+          className="grid grid-cols-4 gap-1.5 mb-3.5"
+        >
+          {EQ_PRESETS.map((preset) => {
+            const active =
+              radio.eq.bass === preset.values.bass &&
+              radio.eq.mid === preset.values.mid &&
+              radio.eq.treble === preset.values.treble;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => radio.applyEqSettings(preset.values)}
+                className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  active
+                    ? 'bg-[#F59E0B] text-[#0B1F17]'
+                    : 'bg-white/5 text-[#C5D9CF] hover:bg-white/15 hover:text-white'
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Sliders */}
+        <div className="space-y-3">
+          {EQ_BANDS.map(({ key, label, freq }) => {
+            const value = radio.eq[key];
+            const inputId = `eq-band-${key}`;
+            return (
+              <div key={key} className="space-y-1">
+                <div className="flex items-baseline justify-between gap-2 text-xs">
+                  <label htmlFor={inputId} className="font-semibold text-[#EAF3EE]">
+                    {label}{' '}
+                    <span className="font-mono text-[10px] font-normal text-[#89ADA0]">
+                      {freq}
+                    </span>
+                  </label>
+                  <span
+                    className={`font-mono text-[11px] tabular-nums ${
+                      value === 0 ? 'text-[#89ADA0]' : 'text-[#FBBF24]'
+                    }`}
+                  >
+                    {formatDb(value)}
+                  </span>
+                </div>
+                <input
+                  id={inputId}
+                  type="range"
+                  min={EQ_MIN_DB}
+                  max={EQ_MAX_DB}
+                  step={1}
+                  value={value}
+                  onChange={(e) => radio.setEqBand(key, Number(e.target.value))}
+                  aria-label={`Ajustar ${label.toLowerCase()} en decibelios`}
+                  className="w-full h-1.5 accent-[#F59E0B] cursor-pointer"
+                />
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {radio.error && (
         <p
           role="alert"
@@ -141,38 +248,6 @@ export function LivePlayerCard({
           {radio.error}
         </p>
       )}
-
-      <div className="mt-4 pt-4 border-t border-white/10">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#9AC2B2] mb-1.5">
-          URL del reproductor
-        </p>
-        <div className="flex items-center gap-2 rounded-lg bg-[#041912] border border-white/10 px-3 py-2">
-          <span
-            className="min-w-0 flex-1 font-mono text-xs text-[#D7E6DF] truncate select-all"
-            title={LIVE_PLAYER_URL}
-          >
-            {LIVE_PLAYER_URL}
-          </span>
-          <button
-            type="button"
-            onClick={() => void handleCopyUrl()}
-            aria-label={copied ? 'Enlace copiado' : 'Copiar URL del reproductor'}
-            className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer"
-          >
-            {copied ? (
-              <>
-                <Check className="w-3.5 h-3.5 text-[#4CC9A0]" aria-hidden="true" />
-                <span>Copiado</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Copiar</span>
-              </>
-            )}
-          </button>
-        </div>
-      </div>
     </div>
   );
 }

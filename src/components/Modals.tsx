@@ -1,6 +1,23 @@
-import { CheckCircle2, MapPin, X } from 'lucide-react';
+import { CheckCircle2, Loader2, MapPin, ShieldAlert, ShieldCheck, X } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { IMAGES, NewsArticle } from '../data/radioData';
+
+const CATEGORY_LABELS: Record<string, string> = {
+  odio: 'Discurso de odio',
+  groserias: 'Groserías o lenguaje ofensivo',
+  politica: 'Contenido político',
+  racismo: 'Racismo o discriminación',
+  acoso: 'Acoso o datos personales',
+  sexual: 'Contenido sexual',
+  violencia: 'Violencia o temas ilegales',
+  spam: 'Spam o enlaces no permitidos',
+  otro: 'No apto para publicación'
+};
+
+interface ModerationRejection {
+  category: string;
+  reason: string;
+}
 
 export type ModalType =
   | null
@@ -35,11 +52,15 @@ export function Modals({
   const [email, setEmail] = useState('');
   const [formError, setFormError] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [isChecking, setIsChecking] = useState(false);
+  const [rejection, setRejection] = useState<ModerationRejection | null>(null);
 
   if (!modal) return null;
 
   const resetAndClose = () => {
     setFormError('');
+    setRejection(null);
+    setIsChecking(false);
     setSubmitted(false);
     setName('');
     setArtist('');
@@ -48,28 +69,96 @@ export function Modals({
     onClose();
   };
 
-  const handleCommunitySubmit = (
+  const clearReviewAlerts = () => {
+    if (formError) setFormError('');
+    if (rejection) setRejection(null);
+  };
+
+  const handleCommunitySubmit = async (
     e: FormEvent,
     mode: 'saludo' | 'cancion'
   ) => {
     e.preventDefault();
-    if (!name.trim() || !location.trim() || !message.trim()) {
+    const cleanName = name.trim();
+    const cleanLocation = location.trim();
+    const cleanArtist = artist.trim();
+    const cleanMessage = message.trim();
+
+    if (!cleanName || !cleanLocation || !cleanMessage) {
+      setRejection(null);
       setFormError('Por favor completa tu nombre, ubicación y mensaje.');
       return;
     }
-    if (mode === 'cancion' && !artist.trim()) {
+    if (mode === 'cancion' && !cleanArtist) {
+      setRejection(null);
       setFormError('Indícanos el nombre de la canción o el artista.');
       return;
     }
+    if (
+      cleanName.length > 80 ||
+      cleanLocation.length > 80 ||
+      cleanArtist.length > 120 ||
+      cleanMessage.length > 600
+    ) {
+      setRejection(null);
+      setFormError('El mensaje es demasiado largo. Por favor acórtalo un poco.');
+      return;
+    }
+
     setFormError('');
-    onSubmitCommunityMessage({
-      type: mode,
-      name: name.trim(),
-      location: location.trim(),
-      content: message.trim(),
-      artist: mode === 'cancion' ? artist.trim() : undefined
-    });
-    setSubmitted(true);
+    setRejection(null);
+    setIsChecking(true);
+
+    try {
+      const response = await fetch('/api/moderate-message', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode,
+          name: cleanName,
+          location: cleanLocation,
+          artist: mode === 'cancion' ? cleanArtist : undefined,
+          content: cleanMessage
+        })
+      });
+
+      const data = (await response.json().catch(() => null)) as
+        | { approved?: boolean; category?: string; reason?: string; error?: string }
+        | null;
+
+      if (!response.ok || !data || typeof data.approved !== 'boolean') {
+        setFormError(
+          data?.error ||
+            'No pudimos revisar tu mensaje en este momento. Intenta nuevamente.'
+        );
+        return;
+      }
+
+      if (!data.approved) {
+        setRejection({
+          category: data.category || 'otro',
+          reason:
+            data.reason ||
+            'El mensaje no cumple con nuestras normas de respeto y convivencia.'
+        });
+        return;
+      }
+
+      onSubmitCommunityMessage({
+        type: mode,
+        name: cleanName,
+        location: cleanLocation,
+        content: cleanMessage,
+        artist: mode === 'cancion' ? cleanArtist : undefined
+      });
+      setSubmitted(true);
+    } catch {
+      setFormError(
+        'Error de conexión al revisar tu mensaje. Verifica tu red e intenta nuevamente.'
+      );
+    } finally {
+      setIsChecking(false);
+    }
   };
 
   const handleContactSubmit = (e: FormEvent) => {
@@ -226,29 +315,64 @@ export function Modals({
               <div className="mt-6 p-6 rounded-xl bg-[#ECF6F2] dark:bg-[#113327] border border-[#CFE0D9] dark:border-[#234A3C] text-center">
                 <CheckCircle2 className="w-10 h-10 text-[#16654E] dark:text-[#4CD4A8] mx-auto" />
                 <h3 className="mt-3 font-display text-lg font-bold text-[#111D18] dark:text-[#F3F8F5]">
-                  ¡Mensaje recibido en cabina!
+                  ¡Mensaje aprobado y recibido en cabina!
                 </h3>
                 <p className="mt-1 text-sm text-[#4D5E56] dark:text-[#AFC3B9]">
-                  Tu participación ya aparece en el muro de oyentes y será leída
-                  por nuestros locutores.
+                  Tu participación pasó la revisión de convivencia, ya aparece en el
+                  muro de oyentes y será leída por nuestros locutores.
                 </p>
-                <button
-                  type="button"
-                  onClick={resetAndClose}
-                  className="mt-5 px-5 py-2.5 rounded-lg text-sm font-semibold bg-[#16654E] text-white hover:bg-[#114E3C] cursor-pointer"
-                >
-                  Volver a la emisora
-                </button>
+                <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-[#16654E] dark:text-[#4CD4A8]">
+                  <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                  <span>Verificado como apto para nuestra comunidad</span>
+                </p>
+                <div className="mt-5">
+                  <button
+                    type="button"
+                    onClick={resetAndClose}
+                    className="px-5 py-2.5 rounded-lg text-sm font-semibold bg-[#16654E] text-white hover:bg-[#114E3C] cursor-pointer"
+                  >
+                    Volver a la emisora
+                  </button>
+                </div>
               </div>
             ) : (
               <form
-                onSubmit={(e) => handleCommunitySubmit(e, modal.mode)}
+                onSubmit={(e) => void handleCommunitySubmit(e, modal.mode)}
                 className="mt-5 space-y-4"
               >
                 {formError && (
-                  <p className="text-xs font-medium text-red-700 dark:text-red-200 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 rounded-lg px-3 py-2">
+                  <p
+                    role="alert"
+                    className="text-xs font-medium text-red-700 dark:text-red-200 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 rounded-lg px-3.5 py-2.5"
+                  >
                     {formError}
                   </p>
+                )}
+
+                {rejection && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/50 p-4 text-red-900 dark:text-red-100"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <ShieldAlert
+                        className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold uppercase tracking-[0.08em] text-red-700 dark:text-red-300">
+                          Mensaje no aprobado ·{' '}
+                          {CATEGORY_LABELS[rejection.category] || 'No apto para publicación'}
+                        </p>
+                        <p className="mt-1 text-xs sm:text-sm leading-relaxed">
+                          {rejection.reason}
+                        </p>
+                        <p className="mt-1.5 text-xs text-red-700/90 dark:text-red-200/85">
+                          Edita tu texto con un mensaje respetuoso e inténtalo nuevamente.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -259,9 +383,14 @@ export function Modals({
                     <input
                       type="text"
                       value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      maxLength={80}
+                      disabled={isChecking}
+                      onChange={(e) => {
+                        setName(e.target.value);
+                        clearReviewAlerts();
+                      }}
                       placeholder="Ej. María Fernanda López"
-                      className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-[#071913] border border-[#DCE5E0] dark:border-[#234A3C] text-[#111D18] dark:text-[#F3F8F5] placeholder:text-[#6B7C74] dark:placeholder:text-[#7F9A8E] focus:outline-none focus:border-[#16654E] dark:focus:border-[#4CD4A8]"
+                      className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-[#071913] border border-[#DCE5E0] dark:border-[#234A3C] text-[#111D18] dark:text-[#F3F8F5] placeholder:text-[#6B7C74] dark:placeholder:text-[#7F9A8E] focus:outline-none focus:border-[#16654E] dark:focus:border-[#4CD4A8] disabled:opacity-60"
                     />
                   </div>
                   <div>
@@ -271,9 +400,14 @@ export function Modals({
                     <input
                       type="text"
                       value={location}
-                      onChange={(e) => setLocation(e.target.value)}
+                      maxLength={80}
+                      disabled={isChecking}
+                      onChange={(e) => {
+                        setLocation(e.target.value);
+                        clearReviewAlerts();
+                      }}
                       placeholder="Ej. Florencia, Samaná"
-                      className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-[#071913] border border-[#DCE5E0] dark:border-[#234A3C] text-[#111D18] dark:text-[#F3F8F5] placeholder:text-[#6B7C74] dark:placeholder:text-[#7F9A8E] focus:outline-none focus:border-[#16654E] dark:focus:border-[#4CD4A8]"
+                      className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-[#071913] border border-[#DCE5E0] dark:border-[#234A3C] text-[#111D18] dark:text-[#F3F8F5] placeholder:text-[#6B7C74] dark:placeholder:text-[#7F9A8E] focus:outline-none focus:border-[#16654E] dark:focus:border-[#4CD4A8] disabled:opacity-60"
                     />
                   </div>
                 </div>
@@ -286,42 +420,94 @@ export function Modals({
                     <input
                       type="text"
                       value={artist}
-                      onChange={(e) => setArtist(e.target.value)}
+                      maxLength={120}
+                      disabled={isChecking}
+                      onChange={(e) => {
+                        setArtist(e.target.value);
+                        clearReviewAlerts();
+                      }}
                       placeholder="Ej. Soy Campesino — Los Relicarios"
-                      className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-[#071913] border border-[#DCE5E0] dark:border-[#234A3C] text-[#111D18] dark:text-[#F3F8F5] placeholder:text-[#6B7C74] dark:placeholder:text-[#7F9A8E] focus:outline-none focus:border-[#16654E] dark:focus:border-[#4CD4A8]"
+                      className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-[#071913] border border-[#DCE5E0] dark:border-[#234A3C] text-[#111D18] dark:text-[#F3F8F5] placeholder:text-[#6B7C74] dark:placeholder:text-[#7F9A8E] focus:outline-none focus:border-[#16654E] dark:focus:border-[#4CD4A8] disabled:opacity-60"
                     />
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#3A4A43] dark:text-[#C0D3CA] mb-1.5">
-                    {modal.mode === 'cancion'
-                      ? 'Dedicatoria o mensaje'
-                      : 'Tu saludo para nuestra tierra'}
-                  </label>
+                  <div className="flex items-baseline justify-between gap-2 mb-1.5">
+                    <label className="block text-xs font-semibold text-[#3A4A43] dark:text-[#C0D3CA]">
+                      {modal.mode === 'cancion'
+                        ? 'Dedicatoria o mensaje'
+                        : 'Tu saludo para nuestra tierra'}
+                    </label>
+                    <span className="font-mono text-[11px] tabular-nums text-[#64756D] dark:text-[#8FA89C]">
+                      {message.length}/600
+                    </span>
+                  </div>
                   <textarea
                     rows={3}
                     value={message}
-                    onChange={(e) => setMessage(e.target.value)}
+                    maxLength={600}
+                    disabled={isChecking}
+                    onChange={(e) => {
+                      setMessage(e.target.value);
+                      clearReviewAlerts();
+                    }}
                     placeholder="Escribe aquí tu saludo o dedicatoria..."
-                    className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-[#071913] border border-[#DCE5E0] dark:border-[#234A3C] text-[#111D18] dark:text-[#F3F8F5] placeholder:text-[#6B7C74] dark:placeholder:text-[#7F9A8E] focus:outline-none focus:border-[#16654E] dark:focus:border-[#4CD4A8]"
+                    className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-white dark:bg-[#071913] border border-[#DCE5E0] dark:border-[#234A3C] text-[#111D18] dark:text-[#F3F8F5] placeholder:text-[#6B7C74] dark:placeholder:text-[#7F9A8E] focus:outline-none focus:border-[#16654E] dark:focus:border-[#4CD4A8] disabled:opacity-60"
                   />
                 </div>
 
-                <div className="pt-2 flex justify-end gap-3">
+                <div className="pt-1 flex justify-end gap-3">
                   <button
                     type="button"
                     onClick={resetAndClose}
-                    className="px-4 py-2.5 rounded-lg text-sm font-medium text-[#4D5E56] dark:text-[#A8BEB3] hover:bg-[#EFF3F0] dark:hover:bg-[#13382B] cursor-pointer"
+                    disabled={isChecking}
+                    className="px-4 py-2.5 rounded-lg text-sm font-medium text-[#4D5E56] dark:text-[#A8BEB3] hover:bg-[#EFF3F0] dark:hover:bg-[#13382B] cursor-pointer disabled:opacity-50"
                   >
                     Cancelar
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2.5 rounded-lg text-sm font-bold bg-[#F59E0B] text-[#0B1F17] hover:bg-[#FBBF24] cursor-pointer"
+                    disabled={isChecking}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-bold bg-[#F59E0B] text-[#0B1F17] hover:bg-[#FBBF24] cursor-pointer disabled:opacity-75 disabled:cursor-wait"
                   >
-                    {modal.mode === 'cancion' ? 'Enviar petición' : 'Enviar saludo'}
+                    {isChecking ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                        <span>Revisando mensaje...</span>
+                      </>
+                    ) : (
+                      <span>
+                        {modal.mode === 'cancion'
+                          ? 'Revisar y enviar petición'
+                          : 'Revisar y enviar saludo'}
+                      </span>
+                    )}
                   </button>
+                </div>
+
+                {/* Serious Community Responsibility Notice */}
+                <div
+                  role="note"
+                  className="mt-4 pt-4 border-t border-[#E5E7E3] dark:border-[#18352A]"
+                >
+                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-300/80 dark:border-amber-700/60 bg-amber-50/90 dark:bg-amber-950/35 px-3.5 py-3 text-amber-950 dark:text-amber-100">
+                    <ShieldAlert
+                      className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5"
+                      aria-hidden="true"
+                    />
+                    <p className="text-[11px] sm:text-xs leading-relaxed">
+                      <strong className="font-bold">Aviso importante:</strong> Samaná en
+                      Línea Estéreo es un espacio familiar y de respeto. Por favor envía
+                      mensajes serios y libres de{' '}
+                      <strong className="font-semibold">
+                        odio, groserías, vulgaridades, política partidista, racismo,
+                        discriminación, acoso o violencia
+                      </strong>
+                      . Todo saludo y petición de canción se revisa automáticamente antes
+                      de publicarse y los mensajes inapropiados serán rechazados.
+                    </p>
+                  </div>
                 </div>
               </form>
             )}
